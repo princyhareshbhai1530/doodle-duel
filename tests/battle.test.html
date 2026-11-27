@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle engine checks</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; background: #fbfaf6; color: #141414; }
+  h1 { font-size: 1.5rem; }
+  li { margin: .25rem 0; }
+  .pass { color: #116b3a; }
+  .fail { color: #b3261e; font-weight: 700; }
+  #summary { font-size: 1.25rem; font-weight: 700; margin-top: 1rem; }
+  pre { background: #fff; border: 1px solid #ddd; padding: .75rem; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>Doodle Duel battle engine checks</h1>
+<p>Open this file in a browser. Every line should be green.</p>
+<ul id="results"></ul>
+<p id="summary"></p>
+<script src="../static/battle.js"></script>
+<script>
+// Opened from disk, ../static/battle.js loads. Served by the game server at
+// /tests/battle.test.html, the engine lives at /battle.js instead.
+if (!window.DoodleBattle) document.write('<script src="/battle.js"><\/script>');
+</script>
+<script>
+(function () {
+  var B = window.DoodleBattle;
+  var out = document.getElementById('results');
+  var passed = 0, failed = 0;
+
+  function check(name, fn) {
+    var li = document.createElement('li');
+    try {
+      var ok = fn();
+      if (ok === false) throw new Error('returned false');
+      li.className = 'pass'; li.textContent = 'PASS  ' + name; passed++;
+    } catch (e) {
+      li.className = 'fail'; li.textContent = 'FAIL  ' + name + ' (' + e.message + ')'; failed++;
+    }
+    out.appendChild(li);
+  }
+  function eq(a, b, msg) { if (a !== b) throw new Error((msg || '') + ' expected ' + b + ', got ' + a); }
+
+  var knight = { id: 'aaa-1', name: 'Sir Snackalot', element: 'Snack', weakness: 'Gloom', hp: 118, attack: 27, defense: 22, speed: 4, signature_move: 'Baguette Barrage' };
+  var lich = { id: 'bbb-2', name: 'Latte Lich', element: 'Caffeine', weakness: 'Snack', hp: 92, attack: 31, defense: 12, speed: 8, signature_move: 'Espresso Hex' };
+
+  check('Determinism: same cards give the exact same log', function () {
+    var a = B.runBattle(knight, lich), b = B.runBattle(knight, lich);
+    eq(JSON.stringify(a), JSON.stringify(b));
+  });
+
+  check('Determinism: seed ignores which side a card is on', function () {
+    var a = B.runBattle(knight, lich), b = B.runBattle(lich, knight);
+    eq(a.seed, b.seed);
+  });
+
+  check('Rematch round changes the seed but stays deterministic', function () {
+    var r1 = B.runBattle(knight, lich, { round: 1 }), r1b = B.runBattle(knight, lich, { round: 1 });
+    eq(JSON.stringify(r1), JSON.stringify(r1b));
+    if (r1.seed === B.runBattle(knight, lich).seed) throw new Error('round did not change seed');
+  });
+
+  check('Minimum damage is 3 even when defense dwarfs attack', function () {
+    var weak = { id: 'w', name: 'Pebble', element: 'Ink', weakness: 'Snack', hp: 140, attack: 10, defense: 30, speed: 1 };
+    var wall = { id: 'x', name: 'Wall', element: 'Gloom', weakness: 'Spark', hp: 140, attack: 10, defense: 30, speed: 1 };
+    eq(B.baseDamage(10, 30, 0.85), 3, 'baseDamage');
+    var r = B.runBattle(weak, wall);
+    r.log.forEach(function (e) { if (e.damage < 3) throw new Error('turn ' + e.turn + ' did ' + e.damage); });
+  });
+
+  check('Faster card attacks first', function () {
+    eq(B.runBattle(knight, lich).log[0].attacker, 'p2');
+    eq(B.runBattle(lich, knight).log[0].attacker, 'p1');
+  });
+
+  check('Speed tie goes to higher HP, then to card A', function () {
+    var a = { id: 'a', name: 'A', element: 'Ink', hp: 80, attack: 20, defense: 10, speed: 5 };
+    var b = { id: 'b', name: 'B', element: 'Spark', hp: 100, attack: 20, defense: 10, speed: 5 };
+    eq(B.runBattle(a, b).firstAttacker, 'p2');
+    var c = { id: 'c', name: 'C', element: 'Spark', hp: 80, attack: 20, defense: 10, speed: 5 };
+    eq(B.runBattle(a, c).firstAttacker, 'p1');
+  });
+
+  check('KO ends the fight on that turn', function () {
+    var glass = { id: 'g', name: 'Glass', element: 'Gloom', weakness: 'Spark', hp: 60, attack: 10, defense: 5, speed: 1 };
+    var brute = { id: 'h', name: 'Brute', element: 'Spark', weakness: 'Ink', hp: 140, attack: 40, defense: 30, speed: 10 };
+    var r = B.runBattle(brute, glass);
+    var last = r.log[r.log.length - 1];
+    eq(last.ko, true, 'last entry ko');
+    eq(last.defenderHpAfter, 0, 'hp after');
+    eq(r.winner, 'p1');
+    eq(r.decision, 'ko');
+    eq(r.log.filter(function (e) { return e.ko; }).length, 1, 'ko count');
+  });
+
+  check('8 attacks each is the cap, then HP % decides', function () {
+    var t1 = { id: 't1', name: 'Tank One', element: 'Ink', weakness: 'Snack', hp: 140, attack: 10, defense: 30, speed: 5 };
+    var t2 = { id: 't2', name: 'Tank Two', element: 'Gloom', weakness: 'Spark', hp: 140, attack: 10, defense: 30, speed: 4 };
+    var r = B.runBattle(t1, t2);
+    eq(r.log.length, 16, 'log length');
+    eq(r.decision, 'points');
+    var pct1 = r.finalHp.p1 / 140, pct2 = r.finalHp.p2 / 140;
+    var expected = pct1 > pct2 ? 'p1' : pct2 > pct1 ? 'p2' : (r.finalHp.p1 >= r.finalHp.p2 ? 'p1' : 'p2');
+    eq(r.winner, expected);
+  });
+
+  check('Super effective multiplies by 1.5', function () {
+    var atk = { attack: 30, element: 'Snack' };
+    var target = { defense: 10, weakness: 'Snack' };
+    var neutral = { defense: 10, weakness: 'Gloom' };
+    var base = B.baseDamage(30, 10, 1.0); // 25
+    eq(B.computeDamage(atk, neutral, 1.0, false, false).damage, base);
+    var s = B.computeDamage(atk, target, 1.0, false, false);
+    eq(s.superEffective, true);
+    eq(s.damage, Math.round(base * 1.5));
+  });
+
+  check('Crit x1.6 and signature x1.3 stack', function () {
+    var atk = { attack: 30, element: 'Ink' };
+    var def = { defense: 10, weakness: 'Snack' };
+    eq(B.computeDamage(atk, def, 1.0, true, true).damage, Math.round(25 * 1.6 * 1.3));
+  });
+
+  check('Signature move lands on each card\'s 3rd attack', function () {
+    var r = B.runBattle(knight, lich);
+    ['p1', 'p2'].forEach(function (side) {
+      var mine = r.log.filter(function (e) { return e.attacker === side; });
+      mine.forEach(function (e, i) { eq(e.signature, i === 2, side + ' attack ' + (i + 1)); });
+    });
+  });
+
+  check('Log entries carry every field', function () {
+    var keys = ['turn', 'attacker', 'defender', 'move', 'damage', 'crit', 'superEffective', 'signature', 'defenderHpAfter', 'ko'];
+    B.runBattle(knight, lich).log.forEach(function (e) {
+      keys.forEach(function (k) { if (!(k in e)) throw new Error('missing ' + k); });
+    });
+  });
+
+  check('Bad stats are clamped instead of breaking the fight', function () {
+    var junk = { id: 'j', name: 'Junk', element: 'Plasma', hp: 9999, attack: -5, defense: 'lots', speed: 99 };
+    var r = B.runBattle(junk, lich);
+    eq(r.maxHp.p1, 140);
+    if (!r.log.length) throw new Error('no turns');
+  });
+
+  var sample = B.runBattle(knight, lich);
+  var pre = document.createElement('pre');
+  pre.textContent = 'Sample: Sir Snackalot vs Latte Lich, winner ' + sample.winner + '\n' +
+    sample.log.map(function (e) { return B.templateLine(e, { p1: 'Sir Snackalot', p2: 'Latte Lich' }); }).join('\n');
+  document.body.appendChild(pre);
+
+  var s = document.getElementById('summary');
+  s.textContent = passed + ' passed, ' + failed + ' failed';
+  s.className = failed ? 'fail' : 'pass';
+  window.__battleResults = { passed: passed, failed: failed };
+})();
+</script>
+</body>
+</html>

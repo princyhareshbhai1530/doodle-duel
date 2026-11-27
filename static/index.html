@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBFAF5">
+<title>Doodle Duel</title>
+<meta name="description" content="Draw a monster, Gemini prints its battle card, then two doodles fight.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bangers&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 5 14h6l-1 8 8-12h-6z' fill='%23FFD60A' stroke='%23141414' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<!-- Drawn icon sprite + the wobble filter that makes outlines look hand-inked. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3"/>
+    </filter>
+    <symbol id="i-Ink" viewBox="0 0 24 24"><path d="M12 2.8C12 2.8 5 11 5 15.2a7 7 0 0 0 14 0C19 11 12 2.8 12 2.8Z"/><path d="M9 15.5a3 3 0 0 0 2.5 3"/></symbol>
+    <symbol id="i-Chaos" viewBox="0 0 24 24"><path d="M12 12a1.5 1.5 0 1 1 1.5 1.5 3 3 0 1 1-3-3 4.5 4.5 0 1 1 4.5 4.5 6.4 6.4 0 1 1-6.4-6.4"/></symbol>
+    <symbol id="i-Snack" viewBox="0 0 24 24"><path d="M3 18.5 12 5l9 13.5Z"/><path d="M5.6 15.2q1.6-1.6 3.2 0t3.2 0 3.2 0 3.2 0"/></symbol>
+    <symbol id="i-Caffeine" viewBox="0 0 24 24"><path d="M4.5 9h11.5v5.5a4.5 4.5 0 0 1-4.5 4.5H9a4.5 4.5 0 0 1-4.5-4.5Z"/><path d="M16 10.5h1.8a2.3 2.3 0 0 1 0 4.6H16M8.5 2.8q-1.2 2 0 4M12 2.8q-1.2 2 0 4"/></symbol>
+    <symbol id="i-Spark" viewBox="0 0 24 24"><path d="M13.5 2 5 14h6.2l-1.2 8 8.6-12.2h-6.3Z"/></symbol>
+    <symbol id="i-Gloom" viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1-.4-8 5.2 5.2 0 0 1 9.9-.8A3.6 3.6 0 0 1 17 15Z"/><path d="M8 18.2l-1 3M12 18.2l-1 3M16 18.2l-1 3"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2.5 18.5 4.6 7l4.9 5.2L12 4.5l2.5 7.7L19.4 7l2.1 11.5Z"/><path d="M3.5 21h17"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8.5h4l1.6-2.5h6.8L17 8.5h4V19H3Z"/><circle cx="12" cy="13.2" r="3.6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 8.5 12 4l5 4.5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9q2 3 0 6M18 6.5q4 5.5 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M3 5.5 11 12l-8 6.5ZM12 5.5l8 6.5-8 6.5Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 60 30"><path d="M2 22C14 6 34 4 52 14"/><path d="M42 6.5 53 14.5 41 20"/></symbol>
+  </defs>
+</svg>
+
+<div id="shake-root">
+
+<!-- 1. LOBBY -------------------------------------------------------------- -->
+<section class="screen is-active" id="screen-lobby" data-screen="lobby" aria-labelledby="logo">
+  <header class="lobby-top">
+    <h1 class="logo" id="logo" aria-label="Doodle Duel">
+      <span class="logo-word" aria-hidden="true"><i>D</i><i>O</i><i>O</i><i>D</i><i>L</i><i>E</i></span>
+      <span class="logo-word" aria-hidden="true"><i>D</i><i>U</i><i>E</i><i>L</i></span>
+    </h1>
+    <p class="tagline">Draw a monster. Gemini prints its card. Then they fight.</p>
+    <nav class="top-actions" aria-label="Game controls">
+      <button class="btn btn-ghost" id="btn-hall" type="button">Hall of Fame</button>
+      <button class="btn btn-tape" id="btn-demo" type="button">Demo mode</button>
+      <button class="btn btn-icon" id="btn-mute" type="button" aria-pressed="false">
+        <svg class="ico"><use href="#i-sound"/></svg><span class="mute-label">Sound on</span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="lobby-main">
+    <div class="slots">
+      <div class="slot" id="slot-p1" data-side="p1"></div>
+      <div class="slot-vs" aria-hidden="true">
+        <span>vs</span>
+        <svg class="scribble-arrow"><use href="#i-arrow"/></svg>
+      </div>
+      <div class="slot" id="slot-p2" data-side="p2"></div>
+    </div>
+
+    <aside class="side-panel" aria-label="Join from a phone">
+      <div class="qr-sticker">
+        <p class="hand">Scan to send your doodle</p>
+        <div class="qr" id="qr" role="img" aria-label="QR code to join from your phone"></div>
+        <p class="qr-url" id="qr-url">Finding this laptop's address</p>
+      </div>
+      <div class="queue">
+        <h2 class="hand">Waiting challengers</h2>
+        <ol class="queue-list" id="queue-list"></ol>
+        <p class="queue-empty" id="queue-empty">Nobody in line yet. Phones that scan the code land here.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="fight-row">
+    <button class="btn btn-fight" id="btn-fight" type="button" disabled>Start the duel</button>
+    <p class="fight-hint" id="fight-hint">Two doodles needed. Snap one in each slot.</p>
+  </div>
+
+  <footer class="hall-strip" aria-label="Hall of Fame, today's cards">
+    <div class="strip-track" id="strip-track"></div>
+  </footer>
+</section>
+
+<!-- 3. CARD REVEAL --------------------------------------------------------- -->
+<section class="screen" id="screen-reveal" data-screen="reveal" aria-label="New card">
+  <div class="reveal-wrap">
+    <div class="reveal-stage" id="reveal-stage"></div>
+    <div class="reveal-side">
+      <p class="reveal-kicker hand" id="reveal-kicker">Fresh off the printer</p>
+      <h2 class="reveal-title" id="reveal-title"></h2>
+      <p class="reveal-seen" id="reveal-seen"></p>
+      <div class="reveal-actions">
+        <button class="btn btn-big" id="btn-keep" type="button">Keep this card</button>
+        <button class="btn btn-ghost" id="btn-retake" type="button">Snap again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. VS ------------------------------------------------------------------ -->
+<section class="screen" id="screen-vs" data-screen="vs" aria-label="Versus">
+  <div class="vs-bg"><div class="vs-half vs-half-l"></div><div class="vs-half vs-half-r"></div></div>
+  <div class="vs-card vs-card-l" id="vs-l"></div>
+  <div class="vs-card vs-card-r" id="vs-r"></div>
+  <div class="vs-center">
+    <div class="shock" aria-hidden="true"></div>
+    <div class="vs-word" aria-hidden="true">VS</div>
+    <p class="vs-matchup" id="vs-matchup"></p>
+  </div>
+  <div class="countdown" id="countdown" aria-live="assertive"></div>
+</section>
+
+<!-- 5. BATTLE -------------------------------------------------------------- -->
+<section class="screen" id="screen-battle" data-screen="battle" aria-label="Battle">
+  <div class="hud">
+    <div class="hud-side" data-side="p1">
+      <p class="hud-name" id="hud-name-p1"></p>
+      <div class="hpbar"><i class="hp-ghost"></i><i class="hp-fill"></i></div>
+      <p class="hud-hp"><b id="hud-hp-p1"></b> HP</p>
+    </div>
+    <p class="hud-turn" id="hud-turn">Round 1</p>
+    <div class="hud-side" data-side="p2">
+      <p class="hud-name" id="hud-name-p2"></p>
+      <div class="hpbar"><i class="hp-ghost"></i><i class="hp-fill"></i></div>
+      <p class="hud-hp"><b id="hud-hp-p2"></b> HP</p>
+    </div>
+  </div>
+  <div class="arena" id="arena">
+    <div class="fighter" id="fighter-p1" data-side="p1"></div>
+    <div class="fighter" id="fighter-p2" data-side="p2"></div>
+    <div class="fx" id="fx" aria-hidden="true"></div>
+  </div>
+  <div class="caption-bar">
+    <span class="caption-tag">Announcer</span>
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <button class="btn btn-skip" id="btn-skip" type="button" aria-keyshortcuts="Space">
+      <svg class="ico"><use href="#i-skip"/></svg>Skip
+    </button>
+  </div>
+</section>
+
+<!-- 6. WINNER -------------------------------------------------------------- -->
+<section class="screen" id="screen-winner" data-screen="winner" aria-label="Winner">
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="winner-wrap">
+    <div class="winner-card" id="winner-card"></div>
+    <div class="winner-side">
+      <div class="winner-stamp" aria-hidden="true">WINNER</div>
+      <h2 class="winner-name" id="winner-name"></h2>
+      <p class="winner-how hand" id="winner-how"></p>
+      <p class="winner-finale" id="winner-finale" aria-live="polite"></p>
+      <div class="winner-actions">
+        <button class="btn btn-big" id="btn-next" type="button">Next challenger</button>
+        <button class="btn" id="btn-rematch" type="button">Rematch</button>
+        <button class="btn btn-ghost" id="btn-new" type="button">New game</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. HALL OF FAME -------------------------------------------------------- -->
+<section class="screen" id="screen-hall" data-screen="hall" aria-labelledby="hall-title">
+  <header class="hall-top">
+    <h2 class="hall-title" id="hall-title">Hall of Fame</h2>
+    <p class="hall-count hand" id="hall-count"></p>
+    <div class="hall-actions">
+      <button class="btn btn-ghost" id="btn-clear" type="button">Clear wall</button>
+      <button class="btn btn-big" id="btn-hall-back" type="button">Back to the lobby</button>
+    </div>
+  </header>
+  <div class="hall-wall" id="hall-wall"></div>
+  <p class="hall-empty" id="hall-empty">The wall is empty. Every card you print today gets taped up here.</p>
+</section>
+
+<!-- 2. PHONE JOIN ---------------------------------------------------------- -->
+<section class="screen" id="screen-join" data-screen="join" aria-labelledby="join-title">
+  <div class="join-wrap">
+    <h1 class="logo logo-sm" id="join-title" aria-label="Doodle Duel">
+      <span class="logo-word" aria-hidden="true"><i>D</i><i>O</i><i>O</i><i>D</i><i>L</i><i>E</i></span>
+      <span class="logo-word" aria-hidden="true"><i>D</i><i>U</i><i>E</i><i>L</i></span>
+    </h1>
+    <form class="join-form" id="join-form" novalidate>
+      <label class="join-snap" for="join-file">
+        <span class="join-preview" id="join-preview"><span class="hand">Tap to snap your doodle</span></span>
+        <input type="file" id="join-file" accept="image/*" capture="environment" class="visually-hidden">
+      </label>
+      <label class="join-label" for="join-nick">Your nickname, one word</label>
+      <input class="join-input" id="join-nick" type="text" inputmode="text" autocomplete="nickname" maxlength="16" placeholder="Scribbles" required>
+      <button class="btn btn-big btn-block" id="join-send" type="submit">Send to the big screen</button>
+      <p class="join-status" id="join-status" role="status"></p>
+    </form>
+    <div class="join-card" id="join-card"></div>
+  </div>
+</section>
+
+</div><!-- /shake-root -->
+
+<!-- Camera overlay (one stream, used by whichever slot asked) -->
+<div class="modal camera-modal" id="camera" hidden role="dialog" aria-modal="true" aria-labelledby="camera-title">
+  <div class="camera-box">
+    <h2 class="hand" id="camera-title">Hold your doodle up to the camera</h2>
+    <div class="camera-frame"><video id="camera-video" playsinline muted autoplay></video><span class="camera-corners" aria-hidden="true"></span></div>
+    <div class="camera-actions">
+      <button class="btn btn-capture" id="btn-capture" type="button"><svg class="ico"><use href="#i-camera"/></svg>Snap it</button>
+      <button class="btn btn-ghost" id="btn-camera-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Big card view + confirm -->
+<div class="modal" id="zoom" hidden role="dialog" aria-modal="true" aria-label="Card">
+  <div class="zoom-box"><div id="zoom-card"></div><button class="btn btn-big" id="btn-zoom-close" type="button">Close</button></div>
+</div>
+<div class="modal" id="confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
+  <div class="confirm-box">
+    <p id="confirm-text">Take every card off the wall? This can't be undone.</p>
+    <div class="confirm-actions">
+      <button class="btn btn-danger" id="btn-confirm-yes" type="button">Clear the wall</button>
+      <button class="btn btn-ghost" id="btn-confirm-no" type="button">Keep them</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="file-any" accept="image/*" capture="environment" class="visually-hidden" tabindex="-1" aria-hidden="true">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+<script src="battle.js"></script>
+<script src="sfx.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
